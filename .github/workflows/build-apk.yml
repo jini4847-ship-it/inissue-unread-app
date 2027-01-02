@@ -38,11 +38,20 @@ jobs:
         working-directory: extracted/inissue_android_project
         run: gradle --no-daemon :app:assembleDebug
 
-      - name: Check APK signature
+      - name: Check uploaded APK signatures
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+
+          echo "===== OLD APK ====="
+          "$APKSIGNER" verify --print-certs signature-check/app-debug.apk
+
+          echo "===== NEW APK ====="
+          "$APKSIGNER" verify --print-certs signature-check/app-debug-new.apk
+
+      - name: Check newly built APK signature
         run: |
           APK="extracted/inissue_android_project/app/build/outputs/apk/debug/app-debug.apk"
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
-          echo "===== APK SIGNATURE ====="
           "$APKSIGNER" verify --print-certs "$APK"
 
       - name: Upload APK
