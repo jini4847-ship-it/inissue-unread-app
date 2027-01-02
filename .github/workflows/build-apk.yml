@@ -1,63 +1,39 @@
 
-name: Build Android APK
+name: Create Android Signing Key
 
 on:
   workflow_dispatch:
-  push:
-    branches: [ main ]
 
 permissions:
   contents: read
 
 jobs:
-  build:
+  create:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
 
     steps:
-      - name: Checkout source archive
-        uses: actions/checkout@v4
-
-      - name: Extract Android project
-        run: |
-          unzip -q inissue_android_project_github_actions.zip -d extracted
-          test -f extracted/inissue_android_project/settings.gradle
-
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Gradle 8.9
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
-      - name: Build debug APK
-        working-directory: extracted/inissue_android_project
-        run: gradle --no-daemon :app:assembleDebug
-
-      - name: Check uploaded APK signatures
+      - name: Generate signing keystore
         run: |
-          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          keytool -genkeypair \
+            -v \
+            -keystore release-key.jks \
+            -alias inissue \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass "${{ secrets.KEYSTORE_PASSWORD }}" \
+            -keypass "${{ secrets.KEY_PASSWORD }}" \
+            -dname "CN=Inissue, OU=App, O=Inissue, L=Seoul, ST=Seoul, C=KR"
 
-          echo "===== OLD APK ====="
-          "$APKSIGNER" verify --print-certs signature-check/app-debug.apk
-
-          echo "===== NEW APK ====="
-          "$APKSIGNER" verify --print-certs signature-check/app-debug-new.apk
-
-      - name: Check newly built APK signature
-        run: |
-          APK="extracted/inissue_android_project/app/build/outputs/apk/debug/app-debug.apk"
-          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
-          "$APKSIGNER" verify --print-certs "$APK"
-
-      - name: Upload APK
+      - name: Upload signing key
         uses: actions/upload-artifact@v4
         with:
-          name: inissue-unread-debug-apk
-          path: extracted/inissue_android_project/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 14
+          name: android-signing-key
+          path: release-key.jks
+          retention-days: 90
